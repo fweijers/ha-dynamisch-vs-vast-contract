@@ -1,0 +1,91 @@
+# Pas de entity_id's aan naar die van jouw installatie (zie README stap 1-4)
+
+views:
+  - title: Energiekosten
+    cards:
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: Energiekosten vandaag (netto)
+          show_states: true
+          colorize_states: true
+        graph_span: 1d
+        span:
+          start: day
+        apex_config:
+          stroke:
+            curve: straight
+        yaxis:
+          - id: price
+            decimals: 2
+            apex_config:
+              forceNiceScale: true
+              title:
+                text: EUR (€)
+        series:
+          - entity: sensor.kosten_netto_dynamisch_vandaag
+            name: Dynamisch Contract
+            type: line
+            color: "#3498db"
+            stroke_width: 3
+            extend_to: now
+            float_precision: 2
+            unit: " €"
+          - entity: sensor.kosten_netto_vast_vandaag
+            name: Vast Contract
+            type: line
+            color: "#e74c3c"
+            stroke_width: 3
+            extend_to: now
+            float_precision: 2
+            unit: " €"
+
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: Energiekosten laatste 7 dagen
+          show_states: true
+          colorize_states: true
+        graph_span: 7d
+        yaxis:
+          - id: price
+            decimals: 2
+            apex_config:
+              title:
+                text: "€ per dag"
+        series:
+          - entity: sensor.cumulatieve_kosten_netto_dynamisch
+            name: Dynamisch Contract
+            type: column
+            color: "#3498db"
+            group_by: { func: diff, duration: 1d }
+          - entity: sensor.cumulatieve_kosten_netto_vast
+            name: Vast Contract
+            type: column
+            color: "#e74c3c"
+            group_by: { func: diff, duration: 1d }
+
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: Energiekosten laatste 30 dagen
+          show_states: true
+          colorize_states: true
+        graph_span: 30d
+        yaxis:
+          - id: price
+            decimals: 2
+            apex_config:
+              title:
+                text: "€ per dag"
+        series:
+          - entity: sensor.cumulatieve_kosten_netto_dynamisch
+            name: Dynamisch Contract
+            type: column
+            color: "#3498db"
+            group_by: { func: diff, duration: 1d }
+          - entity: sensor.cumulatieve_kosten_netto_vast
+            name: Vast Contract
+            type: column
+            color: "#e74c3c"
+            group_by: { func: diff, duration: 1d }
