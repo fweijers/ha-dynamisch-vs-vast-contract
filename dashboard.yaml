@@ -1,91 +1,206 @@
 # Pas de entity_id's aan naar die van jouw installatie (zie README stap 1-4)
 
 views:
-  - title: Energiekosten
-    cards:
-      - type: custom:apexcharts-card
-        header:
-          show: true
-          title: Energiekosten vandaag (netto)
-          show_states: true
-          colorize_states: true
-        graph_span: 1d
-        span:
-          start: day
-        apex_config:
-          stroke:
-            curve: straight
-        yaxis:
-          - id: price
-            decimals: 2
+  - title: Home
+    type: sections
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: heading
+            heading: Energie Dashboard
+          - type: heading
+            heading: Energieprijzen Vandaag
+          - type: custom:apexcharts-card
+            graph_span: 24h
+            header:
+              title: Energy price today (snt/kWh)
+              show: true
+              show_states: true
+            span:
+              start: day
+            now:
+              show: true
+              label: Nu
             apex_config:
-              forceNiceScale: true
-              title:
-                text: EUR (€)
-        series:
-          - entity: sensor.kosten_netto_dynamisch_vandaag
-            name: Dynamisch Contract
-            type: line
-            color: "#3498db"
-            stroke_width: 3
-            extend_to: now
-            float_precision: 2
-            unit: " €"
-          - entity: sensor.kosten_netto_vast_vandaag
-            name: Vast Contract
-            type: line
-            color: "#e74c3c"
-            stroke_width: 3
-            extend_to: now
-            float_precision: 2
-            unit: " €"
+              xaxis:
+                type: datetime
+                labels:
+                  format: HH:mm
+                  hideOverlappingLabels: true
+            series:
+              - entity: sensor.nordpool_kwh_nl_eur_3_10_021
+                name: Kaal (Nu)
+                type: column
+                show:
+                  in_header: before_now
+                data_generator: |
+                  return entity.attributes.raw_today.map((start, index) => {
+                    return [new Date(start["start"]).getTime(), entity.attributes.raw_today[index]["value"]];
+                  });
+              - entity: sensor.nordpool_kwh_nl_eur_3_10_021
+                name: Inc. Belasting (Nu)
+                type: column
+                show:
+                  in_header: before_now
+                  in_chart: false
+                data_generator: |
+                  return entity.attributes.raw_today.map((start, index) => {
+                    return [new Date(start["start"]).getTime(), entity.attributes.raw_today[index]["value"] + 13];
+                  });
+          - type: heading
+            heading: Energieprijzen Morgen
+          - type: custom:apexcharts-card
+            graph_span: 24h
+            header:
+              title: Energy price tomorrow (snt/kWh)
+              show: true
+              show_states: true
+            span:
+              start: day
+              offset: +1d
+            apex_config:
+              xaxis:
+                type: datetime
+                labels:
+                  format: HH:mm
+                  hideOverlappingLabels: true
+            series:
+              - entity: sensor.nordpool_kwh_nl_eur_3_10_021
+                name: Morgen
+                type: column
+                show:
+                  in_header: before_now
+                data_generator: |
+                  return entity.attributes.raw_tomorrow.map((start, index) => {
+                    return [new Date(start["start"]).getTime(), entity.attributes.raw_tomorrow[index]["value"]];
+                  });
+          - type: heading
+            heading: Actueel Vermogen Omvormers
+          - type: grid
+            square: false
+            columns: 2
+            cards:
+              - type: gauge
+                entity: sensor.growatt_omvormer_input_1_wattage
+                name: String 1 Vermogen
+                unit: W
+                min: 0
+                max: 2000
+                needle: true
+                severity:
+                  green: 1200
+                  yellow: 500
+                  red: 0
+              - type: gauge
+                entity: sensor.growatt_omvormer_input_2_wattage
+                name: String 2 Vermogen
+                unit: W
+                min: 0
+                max: 2000
+                needle: true
+                severity:
+                  green: 1200
+                  yellow: 500
+                  red: 0
+          - type: heading
+            heading: Energiekosten overzicht
+          - type: custom:apexcharts-card
+            header:
+              show: true
+              title: Energiekosten vandaag (netto)
+              show_states: true
+              colorize_states: true
+            graph_span: 1d
+            span:
+              start: day
+            apex_config:
+              stroke:
+                curve: straight
+            yaxis:
+              - id: price
+                decimals: 2
+                apex_config:
+                  forceNiceScale: true
+                  title:
+                    text: EUR (€)
+            series:
+              - entity: sensor.kosten_netto_dynamisch_vandaag
+                name: Dynamisch Contract
+                type: line
+                color: '#3498db'
+                stroke_width: 3
+                extend_to: now
+                float_precision: 2
+                unit: ' €'
+              - entity: sensor.kosten_netto_vast_vandaag
+                name: Vast Contract (€0,34)
+                type: line
+                color: '#e74c3c'
+                stroke_width: 3
+                extend_to: now
+                float_precision: 2
+                unit: ' €'
 
-      - type: custom:apexcharts-card
-        header:
-          show: true
-          title: Energiekosten laatste 7 dagen
-          show_states: true
-          colorize_states: true
-        graph_span: 7d
-        yaxis:
-          - id: price
-            decimals: 2
-            apex_config:
-              title:
-                text: "€ per dag"
-        series:
-          - entity: sensor.cumulatieve_kosten_netto_dynamisch
-            name: Dynamisch Contract
-            type: column
-            color: "#3498db"
-            group_by: { func: diff, duration: 1d }
-          - entity: sensor.cumulatieve_kosten_netto_vast
-            name: Vast Contract
-            type: column
-            color: "#e74c3c"
-            group_by: { func: diff, duration: 1d }
+          # --- Laatste 7 dagen ---
+          # Let op: de koptekst toont GEEN totaalbedrag (show_states: false).
+          # apexcharts-card heeft geen ingebouwde manier om in de koptekst de som over
+          # de hele periode te tonen bij group_by: diff — het toont daar standaard alleen
+          # de laatste losse dag, wat een misleidend getal zou geven. De staven zelf
+          # (via group_by diff per dag) zijn wel correct.
+          - type: custom:apexcharts-card
+            header:
+              show: true
+              title: Energiekosten laatste 7 dagen
+              show_states: false
+            graph_span: 7d
+            yaxis:
+              - id: price
+                decimals: 2
+                apex_config:
+                  title:
+                    text: € per dag
+            series:
+              - entity: sensor.cumulatieve_kosten_netto_dynamisch
+                name: Dynamisch Contract
+                type: column
+                color: '#3498db'
+                group_by:
+                  func: diff
+                  duration: 1d
+              - entity: sensor.cumulatieve_kosten_netto_vast
+                name: Vast Contract (€0,34)
+                type: column
+                color: '#e74c3c'
+                group_by:
+                  func: diff
+                  duration: 1d
 
-      - type: custom:apexcharts-card
-        header:
-          show: true
-          title: Energiekosten laatste 30 dagen
-          show_states: true
-          colorize_states: true
-        graph_span: 30d
-        yaxis:
-          - id: price
-            decimals: 2
-            apex_config:
-              title:
-                text: "€ per dag"
-        series:
-          - entity: sensor.cumulatieve_kosten_netto_dynamisch
-            name: Dynamisch Contract
-            type: column
-            color: "#3498db"
-            group_by: { func: diff, duration: 1d }
-          - entity: sensor.cumulatieve_kosten_netto_vast
-            name: Vast Contract
-            type: column
-            color: "#e74c3c"
-            group_by: { func: diff, duration: 1d }
+          # --- Laatste 30 dagen (zelfde aanpak) ---
+          - type: custom:apexcharts-card
+            header:
+              show: true
+              title: Energiekosten laatste 30 dagen
+              show_states: false
+            graph_span: 30d
+            yaxis:
+              - id: price
+                decimals: 2
+                apex_config:
+                  title:
+                    text: € per dag
+            series:
+              - entity: sensor.cumulatieve_kosten_netto_dynamisch
+                name: Dynamisch Contract
+                type: column
+                color: '#3498db'
+                group_by:
+                  func: diff
+                  duration: 1d
+              - entity: sensor.cumulatieve_kosten_netto_vast
+                name: Vast Contract (€0,34)
+                type: column
+                color: '#e74c3c'
+                group_by:
+                  func: diff
+                  duration: 1d
