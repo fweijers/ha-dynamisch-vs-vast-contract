@@ -2,8 +2,11 @@
 
 Een ApexCharts-dashboard dat live bijhoudt wat je **werkelijk betaalt** op een dynamisch
 energiecontract, vergeleken met wat je zou betalen op een vast contract — inclusief
-vaste leveringskosten, netbeheer, energiebelasting en teruglevering (situatie vanaf
+vaste leveringskosten, energiebelasting en teruglevering (situatie vanaf
 1 januari 2027, zonder saldering).
+
+Netbeheerkosten en de vermindering energiebelasting zijn voor beide contracten gelijk
+en zitten daarom **niet** in de bedragen. De grafieken tonen dus niet je totale rekening.
 
 ![voorbeeld](screenshot.png) <!-- optioneel: voeg zelf een screenshot toe -->
 
@@ -27,9 +30,13 @@ installatie:
 |---|---|---|---|---|---|---|
 | `input_number.energieprijs_vast` | Energieprijs vast | 0 | 1 | 0.01 | EUR/kWh | 0.34 |
 | `input_number.terugleververgoeding_vast` | Terugleververgoeding vast | 0 | 1 | 0.01 | EUR/kWh | 0.05 |
-| `input_number.vaste_kosten_vast_maand` | Vaste kosten vast contract | 0 | 200 | 0.01 | EUR/maand | 36 |
+| `input_number.vaste_kosten_vast_maand` | Vaste kosten vast contract | 0 | 200 | 0.01 | EUR/maand | 10 |
 
 Vul deze in met de tarieven van het vaste-contractaanbod waarmee je wilt vergelijken.
+
+- **Terugleververgoeding:** vul het netto bedrag in, dus na aftrek van terugleverkosten
+  per kWh. De 0,05 is een schatting.
+- **Vaste kosten:** alleen de vaste leveringskosten. Terugleverkosten horen hier niet in.
 
 ## Stap 2 — Template sensoren (kostenstroom in €/uur)
 
@@ -55,8 +62,8 @@ Eenheid: `EUR/h`
 Deze versie modelleert de situatie vanaf 1 januari 2027 (geen saldering meer), op basis
 van een dynamisch-contractstructuur zoals bij veel Nederlandse leveranciers: marktprijs
 + inkoopvergoeding + energiebelasting voor verbruik, marktprijs − verkoopvergoeding voor
-teruglevering, plus vaste leveringskosten en netbeheer, verminderd met de jaarlijkse
-belastingvermindering.
+teruglevering, plus vaste leveringskosten. Alle tarieven hieronder zijn **inclusief btw**,
+behalve waar de prijs voor teruglevering kaal (zonder btw) wordt berekend.
 
 ```jinja2
 {% set verbruik_kw = states('sensor.electricity_meter_energieverbruik') | float(0) %}
@@ -66,15 +73,13 @@ belastingvermindering.
 {# Pas deze constanten aan naar jouw eigen contract / het jaar waarvoor je rekent #}
 {% set inkoopvergoeding = 0.01989 %}
 {% set verkoopvergoeding = 0.01199 %}
-{% set energiebelasting = 0.1065 %}        {# 2027-tarief, was 0,1108 in 2026 #}
+{% set energiebelasting = 0.1065 %}        {# 2027-tarief incl. btw, was 0,1108 in 2026 #}
 {% set btw = 1.21 %}
-{% set vaste_leveringskosten_dag = 0.19890 * btw %}
-{% set netbeheer_dag = 1.3097 * 1.23 * btw %}   {# 1,23 = verwachte stijging netbeheer 2027 #}
-{% set heffingskorting_dag = -1.72317 %}        {# jaarlijkse belastingvermindering, ongewijzigd in 2027 #}
-{% set vaste_kosten_per_uur = (vaste_leveringskosten_dag + netbeheer_dag + heffingskorting_dag) / 24 %}
+{% set vaste_leveringskosten_dag = 0.19890 %}
+{% set vaste_kosten_per_uur = vaste_leveringskosten_dag / 24 %}
 
 {% set kale_marktprijs = frank / btw %}
-{% set verbruik_prijs = frank + (inkoopvergoeding + energiebelasting) * btw %}
+{% set verbruik_prijs = frank + inkoopvergoeding + energiebelasting %}
 {% set teruglever_prijs = kale_marktprijs - verkoopvergoeding %}
 
 {{ ((verbruik_kw * verbruik_prijs) - (productie_kw * teruglever_prijs) + vaste_kosten_per_uur) | round(5) }}
@@ -119,8 +124,8 @@ Zie [`dashboard.yaml`](dashboard.yaml) in deze repo voor de volledige YAML.
 
 - De cumulatieve integraal-sensoren beginnen te tellen vanaf het moment dat je ze
   aanmaakt — er is geen historische data van ervoor.
-- Pas de constanten in `kostenstroom_netto_dynamisch` (energiebelasting, netbeheer,
-  vaste leveringskosten) aan zodra je leverancier/netbeheerder de tarieven voor een
+- Pas de constanten in `kostenstroom_netto_dynamisch` (inkoopvergoeding,
+  energiebelasting, vaste leveringskosten) aan zodra je leverancier/netbeheerder de tarieven voor een
   nieuw jaar bekendmaakt.
 - Reset je de helpers, verwijder dan de integraal-helper en maak 'm opnieuw aan
   (een state via Ontwikkelaarstools overschrijven werkt niet blijvend, de integraal
